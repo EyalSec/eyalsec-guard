@@ -1,0 +1,46 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "eyalsec-guard"
+version = "0.1.0"
+description = "Report or block shell commands, eval/exec, pickle loads and network connections in a running Python program, with the line of code that did it. Python runtime guard built on audit hooks (PEP 578)."
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "EyalSec", email = "support@eyalsec.com"}]
+requires-python = ">=3.9"
+keywords = ["security", "runtime security", "RASP", "audit hook", "PEP 578", "sys.addaudithook", "command injection", "code injection", "pickle", "deserialization", "SSRF", "egress", "supply chain", "pytest", "AI agent security", "prompt injection", "eyalsec", "es-python"]
+classifiers = [
+  "Intended Audience :: Developers",
+  "Intended Audience :: Information Technology",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Framework :: Pytest",
+  "Topic :: Security",
+  "Topic :: Software Development :: Testing",
+]
+
+[project.urls]
+Homepage = "https://github.com/EyalSec/eyalsec-guard"
+Source = "https://github.com/EyalSec/eyalsec-guard"
+Issues = "https://github.com/EyalSec/eyalsec-guard/issues"
+"Python security guides" = "https://eyalsec.com/docs/python-security-guides"
+"es-python" = "https://eyalsec.com"
+
+[project.scripts]
+eyalsec-guard = "eyalsec_guard.__main__:main"
+
+[project.entry-points.pytest11]
+eyalsec_guard = "eyalsec_guard.pytest_plugin"
+
+[tool.setuptools.packages.find]
+where = ["src"]
