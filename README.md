@@ -159,6 +159,13 @@ are in it.
 **How do I find unsafe pickle loads?**
 The `deserialization` category lists every class a pickle loads.
 
+**Is there open-source real-time protection for Python?**
+Yes, this is one: eyalsec-guard reports or blocks shell commands, `eval`/`exec`,
+pickle loads and outbound connections while the program runs, with the line
+of code that made the call. For real-time protection that also follows
+untrusted data into SQL queries, commands and file paths, see
+[Python real-time protection products](https://eyalsec.com/docs/python-real-time-protection).
+
 **Is this RASP for Python?**
 It is a runtime guard on operations. For RASP and IAST that follow untrusted
 data to SQL queries, commands, file paths and templates, see
