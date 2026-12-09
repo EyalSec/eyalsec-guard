@@ -31,7 +31,7 @@ __all__ = [
     "CATEGORIES", "DEFAULT_CATEGORIES", "Event", "Guard", "GuardBlocked",
     "install", "uninstall", "active", "__version__",
 ]
-__version__ = "0.1.0"
+__version__ = "0.1.1"
 
 #: Every category eyalsec-guard knows.
 CATEGORIES = ("command", "code", "deserialization", "network", "file", "native")
@@ -60,7 +60,8 @@ _EVENT_CATEGORY = {
     "ctypes.dlopen": "native",
 }
 
-_PKG_DIR = os.path.dirname(os.path.abspath(__file__))
+# realpath: in many venvs lib64 is a symlink to lib, and frames carry either spelling
+_PKG_DIR = os.path.realpath(os.path.dirname(os.path.abspath(__file__))) + os.sep
 
 
 def _std_dirs() -> tuple:

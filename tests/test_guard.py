@@ -170,3 +170,22 @@ def test_pytest_plugin(tmp_path):
     r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--eyalsec-guard-block=command", str(t)],
                        capture_output=True, text=True, cwd=tmp_path)
     assert r.returncode == 1 and "GuardBlocked" in r.stdout
+
+
+def test_eval_reported_when_package_path_is_a_symlink(tmp_path):
+    # Fedora/RHEL/Amazon Linux venvs: lib64 -> lib, so __file__ and frame paths differ
+    import shutil
+    real = tmp_path / "lib"
+    shutil.copytree(os.path.dirname(os.path.dirname(eg.__file__)), real / "pkgs",
+                    ignore=shutil.ignore_patterns("__pycache__"))
+    (tmp_path / "lib64").symlink_to(real)
+    app = tmp_path / "app.py"
+    app.write_text("print(eval('6*7'))\n")
+    log = tmp_path / "ev.jsonl"
+    env = dict(os.environ, PYTHONPATH=str(tmp_path / "lib64" / "pkgs"))
+    r = subprocess.run([sys.executable, "-m", "eyalsec_guard", "--log", str(log), str(app)],
+                       capture_output=True, text=True, env=env)
+    assert r.returncode == 0 and r.stdout.strip() == "42", r.stderr
+    rec = log.read_text()
+    assert '"category": "code"' in rec
+    assert '"site": "' + str(app) + ':1 in <module>"' in rec, rec
