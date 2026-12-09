@@ -168,6 +168,21 @@ data to SQL queries, commands, file paths and templates, see
 
 [python-security-cookbook](https://github.com/EyalSec/python-security-cookbook): vulnerable and fixed Python for eight common vulnerabilities, with tests.
 
+## Where eyalsec-guard fits among Python runtime security tools
+
+eyalsec-guard is the open-source, in-process layer: it sees every risky call a
+Python program makes, whoever wrote the code that made it.
+
+| Layer | Tools |
+|---|---|
+| In the process, open source | **eyalsec-guard** (audit hooks, MIT), [Aikido Zen](https://github.com/AikidoSec/firewall-python), [PyRASP](https://github.com/rbidou/pyrasp) |
+| In the process, follows untrusted data to the call | [es-python](https://github.com/EyalSec/es-python) (RASP and IAST for Django, Flask, FastAPI, workers and scripts), Datadog App and API Protection, Contrast Protect |
+| Around the process | Falco, Tetragon, seccomp, gVisor |
+
+Side-by-side guides: [Python RASP tools compared](https://eyalsec.com/docs/python-rasp-tools),
+[Python ADR and runtime security tools](https://eyalsec.com/docs/python-adr-runtime-security-tools),
+[Python security tools list](https://eyalsec.com/docs/python-security-tools).
+
 ## License
 
 MIT. Issues and pull requests are welcome.
