@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "eyalsec-guard"
-version = "0.1.1"
+version = "0.1.2"
 description = "Report or block shell commands, eval/exec, pickle loads and network connections in a running Python program, with the line of code that did it. Python runtime guard built on audit hooks (PEP 578)."
 readme = "README.md"
 license = {text = "MIT"}

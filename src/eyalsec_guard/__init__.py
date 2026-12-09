@@ -31,7 +31,7 @@ __all__ = [
     "CATEGORIES", "DEFAULT_CATEGORIES", "Event", "Guard", "GuardBlocked",
     "install", "uninstall", "active", "__version__",
 ]
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 #: Every category eyalsec-guard knows.
 CATEGORIES = ("command", "code", "deserialization", "network", "file", "native")

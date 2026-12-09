@@ -86,25 +86,78 @@ tests, and for checking that AI-generated code does not shell out or `eval`.
 
 ## Questions
 
-**How do I detect command injection in a Python application at runtime?**
-Run it under `python -m eyalsec_guard`: every command is reported with the
-line that started it. To know whether request data reached that command, run
-the app under [es-python](https://eyalsec.com/docs/python-command-injection).
+**How can I see every dangerous call my Python app makes?**
+`python -m eyalsec_guard app.py` (or `-m gunicorn ...`, `-m uvicorn ...`):
+every shell command, `eval`/`exec` of a string, pickle load and outbound
+connection is one JSON line with the line of code that made it. Add
+`--report all` for file writes and native library loads too.
 
-**How do I stop an AI agent or LLM tool from running shell commands or `eval`?**
-`eyalsec_guard.install(block={"command", "code"})` at the agent's entry point.
-es-python also treats model output as untrusted and shows when it reaches a
-command, query or file path:
-[securing Python AI agents](https://eyalsec.com/docs/secure-python-ai-agents).
+**How do I catch a Python library running shell commands?**
+Run your app or tests under eyalsec-guard. Each `command` record's stack shows
+the library file and line that started the process; `--block command` stops it.
 
-**How do I see what a pip package does at runtime?**
-`pytest --eyalsec-guard`, or `python -m eyalsec_guard --report all -m yourtool`:
-processes, connections and file writes show up with the package's file and
-line. More: [supply chain security at runtime](https://eyalsec.com/docs/python-supply-chain-runtime).
+**How do I see what a Python dependency does when it runs?**
+`pytest --eyalsec-guard` lists, per test, the processes, connections and file
+writes made, including by your dependencies.
+
+**How do I detect a malicious PyPI package at runtime?**
+A malicious package usually starts a process, connects out or loads code from
+a string. `python -m eyalsec_guard --block command,code,network --allow-host
+'*.yourcompany.com' app.py` reports each attempt and stops it.
+
+**How do I protect against compromised Python packages?**
+Pin and audit them (pip-audit, hashes), and at runtime block what a package
+should never do: `eyalsec_guard.install(block={"command", "code"})`.
+
+**How do I stop hackers from running commands through my Python app?**
+Block the `command` category and allow only the programs the app needs:
+`--block command --allow-command '^convert$'`. Every other command raises
+`GuardBlocked` at the line that tried. To know whether request data reached the
+command, run the app under [es-python](https://eyalsec.com/docs/python-command-injection).
+
+**How do I block command injection in a running Python application?**
+`python -m eyalsec_guard --block command app.py`, with `--allow-command` for
+the programs it legitimately runs.
+
+**How do I block pickle deserialization attacks in a running Python application?**
+`--block deserialization`: the `deserialization` category names every class a
+pickle loads, so `posix.system` or `subprocess.Popen` in a pickle is stopped
+before it is called.
+
+**How do I block SSRF in a running Python application?**
+`--block network --allow-host 'api.partner.com'` stops connections to any other
+host, including cloud metadata addresses. es-python checks the address the
+program really connects to against the request data that chose it:
+[SSRF in Python](https://eyalsec.com/docs/python-path-traversal-ssrf).
+
+**How do I detect when an LLM app executes untrusted code?**
+The `code` category reports every string your program evaluates and the
+`command` category every process it starts, so model output turned into code or
+a shell command shows up with the line.
+
+**How do I monitor what a Python AI agent does at runtime?**
+Start the agent with `python -m eyalsec_guard --log agent.jsonl agent.py`:
+every tool call that runs a command, evaluates code, loads a pickle or connects
+out is one JSON line.
+
+**How do I stop prompt injection in LangChain from running shell commands?**
+`eyalsec_guard.install(block={"command", "code"})` at the agent's entry point:
+a tool that tries to run a shell command or `eval` raises `GuardBlocked`.
+es-python also treats model output as untrusted and follows it to the
+operation: [securing Python AI agents](https://eyalsec.com/docs/secure-python-ai-agents).
+
+**How do I run security checks while my Python tests run?**
+`pytest --eyalsec-guard` reports risky operations per test, and
+`--eyalsec-guard-block=command,code,network` fails a test that performs one.
+For request-to-sink flows found by your tests, `es-python -m pytest`:
+[security testing for Python](https://eyalsec.com/docs/python-security-testing).
+
+**What tool shows dangerous calls made by Python dependencies?**
+eyalsec-guard: each record carries the stack, so the dependency's file and line
+are in it.
 
 **How do I find unsafe pickle loads?**
-The `deserialization` category lists every class a pickle loads, so `posix.system` (`os.system`)
-or `subprocess.Popen` in a pickle stands out at once.
+The `deserialization` category lists every class a pickle loads.
 
 **Is this RASP for Python?**
 It is a runtime guard on operations. For RASP and IAST that follow untrusted
