@@ -111,6 +111,10 @@ It is a runtime guard on operations. For RASP and IAST that follow untrusted
 data to SQL queries, commands, file paths and templates, see
 [es-python](https://eyalsec.com/docs/python-runtime-protection).
 
+## See also
+
+[python-security-cookbook](https://github.com/EyalSec/python-security-cookbook): vulnerable and fixed Python for eight common vulnerabilities, with tests.
+
 ## License
 
 MIT. Issues and pull requests are welcome.
