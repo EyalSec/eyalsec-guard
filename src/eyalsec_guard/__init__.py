@@ -39,7 +39,7 @@ __all__ = [
     "install", "uninstall", "active", "__version__",
     "DistributionIndex", "DependencyReport", "APPLICATION",
 ]
-__version__ = "0.2.0"
+__version__ = "0.2.1"
 
 #: Every category eyalsec-guard knows.
 CATEGORIES = ("command", "code", "deserialization", "network", "file", "native")
@@ -330,6 +330,7 @@ class Guard:
             else:
                 cmd = _short(argv)
                 argv0 = exe or (str(argv).split() or [""])[0]
+            self._local.last_popen = (cmd, time.monotonic())
             return cmd, self._command_allowed(argv0)
         if name == "os.system":
             cmd = _short(args[0])
@@ -338,6 +339,11 @@ class Guard:
             path = args[1] if name == "os.spawn" else args[0]
             argv = args[2] if name == "os.spawn" else (args[1] if len(args) > 1 else ())
             cmd = " ".join(_short(a, 200) for a in argv) if isinstance(argv, (list, tuple)) else _short(path)
+            # subprocess starts some commands through os.posix_spawn, which
+            # raises its own event for the command already recorded
+            last = self._local.__dict__.pop("last_popen", None)
+            if last is not None and last[0] == cmd and time.monotonic() - last[1] < 1:
+                return None
             return cmd or _short(path), self._command_allowed(path)
         if name == "compile":
             source, filename = args[0], args[1]

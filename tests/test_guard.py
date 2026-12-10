@@ -37,6 +37,23 @@ def test_reports_subprocess_with_site(guard):
     assert not ev.blocked
 
 
+def test_one_command_is_one_record(guard):
+    # on some Python versions subprocess starts the program through os.posix_spawn
+    g = guard()
+    subprocess.run("true", shell=True, check=True)
+    subprocess.run(["true"], check=True, close_fds=False)
+    assert len([e for e in g.events if e.category == "command"]) == 2
+
+
+def test_direct_posix_spawn_is_reported(guard):
+    if not hasattr(os, "posix_spawn"):
+        pytest.skip("no os.posix_spawn here")
+    g = guard()
+    pid = os.posix_spawn("/bin/sh", ["sh", "-c", "true"], os.environ)
+    os.waitpid(pid, 0)
+    assert [e.event for e in g.events if e.category == "command"] == ["os.posix_spawn"]
+
+
 def test_reports_os_system(guard):
     g = guard()
     os.system("true")
