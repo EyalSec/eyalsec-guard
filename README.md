@@ -283,7 +283,10 @@ data to SQL queries, commands, file paths and templates, see
 
 ## See also
 
-[python-security-cookbook](https://github.com/EyalSec/python-security-cookbook): vulnerable and fixed Python for eight common vulnerabilities, with tests.
+- [python-security-cookbook](https://github.com/EyalSec/python-security-cookbook): vulnerable and fixed Python for twenty vulnerabilities and controls, with tests. Several recipes use eyalsec-guard: [malicious dependency](https://github.com/EyalSec/python-security-cookbook/tree/main/malicious-dependency), [virtual patching](https://github.com/EyalSec/python-security-cookbook/tree/main/virtual-patching), [checking a sanitizer](https://github.com/EyalSec/python-security-cookbook/tree/main/sanitization-check), [security checks in pytest](https://github.com/EyalSec/python-security-cookbook/tree/main/security-tests-with-pytest).
+- [python-web-security-examples](https://github.com/EyalSec/python-web-security-examples): Django, Flask and FastAPI apps whose tests assert on what eyalsec-guard reports and blocks.
+- [Discussions](https://github.com/EyalSec/eyalsec-guard/discussions): how-tos from the maintainers, and the place for questions.
+- `brew install eyalsec/tap/eyalsec-guard` installs the command line with Homebrew.
 
 ## Where eyalsec-guard fits among Python runtime security tools
 
