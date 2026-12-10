@@ -98,6 +98,24 @@ def test_network_connect_names_host(guard):
     assert "localhost" in ev.detail and str(port) in ev.detail
 
 
+def test_every_attempt_after_one_lookup_names_the_host(guard):
+    # localhost resolves to ::1 and 127.0.0.1 on many machines; a client tries each
+    srv = socket.socket()
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(2)
+    port = srv.getsockname()[1]
+    g = guard()
+    socket.getaddrinfo("localhost", port)
+    for _ in range(2):
+        c = socket.socket()
+        c.connect(("127.0.0.1", port))
+        c.close()
+    srv.close()
+    evs = [e for e in g.events if e.event == "socket.connect"]
+    assert [e.target for e in evs] == [f"localhost:{port}"] * 2
+    assert all("localhost (127.0.0.1)" in e.detail for e in evs)
+
+
 def test_network_block_allows_localhost_blocks_other(guard):
     guard(block={"network"})
     srv = socket.socket()

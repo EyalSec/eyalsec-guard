@@ -367,6 +367,7 @@ class Guard:
             if isinstance(host, bytes):
                 host = host.decode("idna", "replace")
             self._local.last_host = str(host)
+            self._local.resolved = (str(host), str(port), time.monotonic())
             target = f"{host}:{port}" if port is not None else str(host)
             return f"resolve {host}:{port}", self._host_allowed(host), target
         if name == "socket.connect":
@@ -374,9 +375,18 @@ class Guard:
             if isinstance(addr, tuple) and len(addr) >= 2:
                 host = self._local.__dict__.pop("last_host", None)
                 ip = addr[0]
-                shown = f"{host} ({ip}):{addr[1]}" if host and host != ip else f"{ip}:{addr[1]}"
+                # A name often resolves to several addresses (localhost to ::1
+                # and 127.0.0.1) and the client tries them in turn: the later
+                # attempts are the same host. The name is only shown for them;
+                # the allow decision stays with the address.
+                name_ = host
+                if name_ is None:
+                    r = getattr(self._local, "resolved", None)
+                    if r and r[1] == str(addr[1]) and time.monotonic() - r[2] < 5:
+                        name_ = r[0]
+                shown = f"{name_} ({ip}):{addr[1]}" if name_ and name_ != ip else f"{ip}:{addr[1]}"
                 allowed = self._host_allowed(ip) or (host is not None and self._host_allowed(host))
-                return shown, allowed, f"{host or ip}:{addr[1]}"
+                return shown, allowed, f"{name_ or ip}:{addr[1]}"
             return _short(addr), True  # unix sockets
         if name == "urllib.Request":
             return f"{args[3] or 'GET'} {_short(args[0])}", False, _url_host(args[0])
