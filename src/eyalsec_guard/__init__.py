@@ -9,6 +9,11 @@ stops the operation by raising :class:`GuardBlocked` at that line.
     import eyalsec_guard
     eyalsec_guard.install(block={"command", "code"}, allow_commands=[r"^git$"])
 
+With ``dependencies=True`` every record also names the installed distribution
+whose code made the call, and ``Guard.dependency_report()`` lists, per
+dependency, the commands it ran, the hosts it contacted, the native libraries
+it loaded and the code it evaluated.
+
 For the full picture of whether untrusted input reached the operation (taint
 tracking from request to sink, with the value and severity), run the program
 under es-python: https://eyalsec.com/docs/python-security-guides
@@ -25,13 +30,16 @@ import sysconfig
 import threading
 import time
 from dataclasses import asdict, dataclass, field
-from typing import Callable, Iterable, List, Optional, Sequence
+from typing import Callable, Iterable, List, Optional, Sequence, Tuple
+
+from .deps import APPLICATION, DependencyReport, DistributionIndex
 
 __all__ = [
     "CATEGORIES", "DEFAULT_CATEGORIES", "Event", "Guard", "GuardBlocked",
     "install", "uninstall", "active", "__version__",
+    "DistributionIndex", "DependencyReport", "APPLICATION",
 ]
-__version__ = "0.1.2"
+__version__ = "0.2.0"
 
 #: Every category eyalsec-guard knows.
 CATEGORIES = ("command", "code", "deserialization", "network", "file", "native")
@@ -58,7 +66,11 @@ _EVENT_CATEGORY = {
     "os.chmod": "file",
     "shutil.rmtree": "file",
     "ctypes.dlopen": "native",
+    "import": "native",
 }
+
+_WRITE_FLAGS = os.O_WRONLY | os.O_RDWR | os.O_CREAT | os.O_APPEND | os.O_TRUNC
+_NATIVE_SUFFIXES = (".so", ".pyd", ".dll", ".dylib")
 
 # realpath: in many venvs lib64 is a symlink to lib, and frames carry either spelling
 _PKG_DIR = os.path.realpath(os.path.dirname(os.path.abspath(__file__))) + os.sep
@@ -103,12 +115,32 @@ class Event:
     site: str
     stack: List[str] = field(default_factory=list)
     blocked: bool = False
+    #: the installed distribution whose code made the call ("" for your own
+    #: code); filled when the guard runs with ``dependencies=True``
+    distribution: str = ""
+    #: the distributions the call came through, nearest first
+    via: List[str] = field(default_factory=list)
+    #: the bare subject of the operation: the command, host:port, class,
+    #: path or library, without decoration
+    target: str = ""
     time: float = 0.0
     pid: int = 0
     thread: str = ""
 
     def to_json(self) -> str:
         return json.dumps(asdict(self), default=str)
+
+
+def _url_host(url) -> str:
+    """host:port of a URL, with the scheme's default port filled in."""
+    try:
+        from urllib.parse import urlsplit
+
+        u = urlsplit(str(url))
+        port = u.port or {"http": 80, "https": 443, "ftp": 21}.get(u.scheme)
+        return f"{u.hostname}:{port}" if port else (u.hostname or str(url))
+    except Exception:
+        return str(url)
 
 
 def _short(v, n: int = 300) -> str:
@@ -131,11 +163,16 @@ class Guard:
         log: Optional[str] = None,
         include_libraries: bool = False,
         stack_depth: int = 8,
+        dependencies: bool = False,
+        project: Optional[str] = None,
     ):
         block = set(block or ())
         if "all" in block:
             block = set(CATEGORIES)
-        report = set(report) if report is not None else set(DEFAULT_CATEGORIES)
+        if report is not None:
+            report = set(report)
+        else:
+            report = set(CATEGORIES) if dependencies else set(DEFAULT_CATEGORIES)
         if "all" in report:
             report = set(CATEGORIES)
         unknown = (report | block) - set(CATEGORIES)
@@ -145,28 +182,65 @@ class Guard:
         self.block = block
         self.allow_commands = [re.compile(p) for p in allow_commands]
         self.allow_hosts = list(allow_hosts)
-        self.include_libraries = include_libraries
+        # a dependency report is about what installed packages do, so their own
+        # eval/exec and marshal calls belong in it
+        self.include_libraries = include_libraries or dependencies
         self.stack_depth = stack_depth
+        self.dependencies = dependencies
+        if project is None and dependencies:
+            project = os.getcwd()
+        self.project = os.path.realpath(project) if project else None
         self.events: List[Event] = []
+        #: how many events were recorded in all (``events`` keeps the newest)
+        self.total = 0
         self._sink = sink
         self._log = open(log, "a", buffering=1, encoding="utf-8") if log else None
         self._std = _std_dirs()
         self._libs = _lib_dirs()
+        self._kind: dict = {}
+        # read the installed file lists now, not from inside the audit hook
+        self._index = DistributionIndex().build() if dependencies else None
+        self._deps = DependencyReport(self._index, self.project) if dependencies else None
+        inside = set(self._std) | set(self._libs)
+        if self.project:
+            inside.add(self.project.rstrip(os.sep) + os.sep)
+        if sys.prefix != getattr(sys, "base_prefix", sys.prefix):
+            inside.add(os.path.realpath(sys.prefix) + os.sep)
+        self._inside = tuple(inside)
         self._local = threading.local()
         self._lock = threading.Lock()
 
     # -- frames -----------------------------------------------------------
-    def _is_std(self, path: str) -> bool:
+    def _classify(self, path: str) -> str:
+        """own (eyalsec-guard), std (standard library), lib (installed) or app."""
+        try:
+            return self._kind[path]
+        except KeyError:
+            pass
         if path.startswith("<"):
-            return True
-        rp = os.path.realpath(path)
-        return rp.startswith(self._std) and not rp.startswith(self._libs)
+            kind = "std"
+        else:
+            rp = os.path.realpath(path)
+            if rp.startswith(_PKG_DIR):
+                kind = "own"
+            elif rp.startswith(self._libs):
+                kind = "lib"
+            elif rp.startswith(self._std):
+                kind = "std"
+            else:
+                kind = "app"
+        if len(self._kind) < 50000:
+            self._kind[path] = kind
+        return kind
+
+    def _is_std(self, path: str) -> bool:
+        return self._classify(path) == "std"
 
     def _is_lib(self, path: str) -> bool:
-        return os.path.realpath(path).startswith(self._libs)
+        return self._classify(path) in ("lib", "own")
 
     def _is_own(self, path: str) -> bool:
-        return os.path.realpath(path).startswith(_PKG_DIR)
+        return self._classify(path) == "own"
 
     def _frames(self):
         f = sys._getframe(3)
@@ -195,6 +269,48 @@ class Guard:
             return f"{first.f_code.co_filename}:{first.f_lineno} in {first.f_code.co_name}"
         return "?"
 
+    def _attribute(self, f, owner: Optional[str] = None) -> Tuple[str, List[str]]:
+        """Name the distribution whose code made the call.
+
+        It is the innermost frame that is neither the standard library nor
+        eyalsec-guard: an installed distribution's file, or your own code
+        (""). ``via`` lists the other distributions between it and your code.
+        """
+        dist = owner
+        via: List[str] = []
+        while f is not None:
+            fn = f.f_code.co_filename
+            if not self._is_std(fn) and not self._is_own(fn):
+                d = self._index.lookup(fn)
+                if dist is None:
+                    if d is None:
+                        return "", via
+                    dist = d
+                elif d is None:
+                    break
+                elif d != dist and d not in via:
+                    via.append(d)
+            f = f.f_back
+        return dist or "", via
+
+    def dependency_report(self) -> dict:
+        """What each installed distribution did so far, as plain data.
+
+        Needs ``dependencies=True``. Keys: ``dependencies`` (one entry per
+        distribution with ``commands``, ``hosts``, ``native_libraries``,
+        ``code_evaluated``, ``classes_unpickled`` and ``files``) and
+        ``application`` (the same for code that belongs to no distribution).
+        """
+        if self._deps is None:
+            raise RuntimeError("create the Guard with dependencies=True to get a dependency report")
+        return self._deps.as_dict()
+
+    def format_dependency_report(self, limit: int = 20) -> str:
+        """The dependency report as text."""
+        if self._deps is None:
+            raise RuntimeError("create the Guard with dependencies=True to get a dependency report")
+        return self._deps.format(limit=limit)
+
     # -- policy -----------------------------------------------------------
     def _host_allowed(self, host) -> bool:
         h = str(host).strip("[]").lower()
@@ -205,7 +321,7 @@ class Guard:
         return any(p.search(a) or p.search(str(argv0)) for p in self.allow_commands)
 
     def _describe(self, name: str, args, caller) -> Optional[tuple]:
-        """Return (detail, allowed) or None to ignore the event."""
+        """Return (detail, allowed[, target]) or None to ignore the event."""
         if name == "subprocess.Popen":
             exe, argv = args[0], args[1]
             if isinstance(argv, (list, tuple)):
@@ -251,28 +367,67 @@ class Guard:
             if isinstance(host, bytes):
                 host = host.decode("idna", "replace")
             self._local.last_host = str(host)
-            return f"resolve {host}:{port}", self._host_allowed(host)
+            target = f"{host}:{port}" if port is not None else str(host)
+            return f"resolve {host}:{port}", self._host_allowed(host), target
         if name == "socket.connect":
             addr = args[1]
             if isinstance(addr, tuple) and len(addr) >= 2:
                 host = self._local.__dict__.pop("last_host", None)
                 ip = addr[0]
                 shown = f"{host} ({ip}):{addr[1]}" if host and host != ip else f"{ip}:{addr[1]}"
-                return shown, self._host_allowed(ip) or (host is not None and self._host_allowed(host))
+                allowed = self._host_allowed(ip) or (host is not None and self._host_allowed(host))
+                return shown, allowed, f"{host or ip}:{addr[1]}"
             return _short(addr), True  # unix sockets
         if name == "urllib.Request":
-            return f"{args[3] or 'GET'} {_short(args[0])}", False
+            return f"{args[3] or 'GET'} {_short(args[0])}", False, _url_host(args[0])
         if name == "open":
             path, mode = args[0], args[1]
-            if not isinstance(mode, str) or not any(c in mode for c in "wax+"):
+            flags = args[2] if len(args) > 2 else None
+            if isinstance(mode, str):
+                writes = any(c in mode for c in "wax+")
+                self._local.last_open = path
+            elif isinstance(flags, int):
+                # os.open gives flags instead of a mode string. open() with an
+                # opener (pathlib does this) reaches os.open for the same path
+                # right after its own event: one record is enough.
+                if self._local.__dict__.pop("last_open", None) == path:
+                    return None
+                writes = bool(flags & _WRITE_FLAGS)
+                mode = "w" if writes else "r"
+            else:
                 return None
-            return f"{path} ({mode})", False
+            if writes:
+                return f"{path} ({mode})", False
+            if self.project is None or not isinstance(path, (str, bytes, os.PathLike)):
+                return None
+            # with a project directory set, reading a file outside it (and
+            # outside Python's own directories) is worth a record too
+            full = os.path.abspath(os.fsdecode(path))
+            if (full + os.sep).startswith(self._inside):
+                return None
+            return f"{full} ({mode})", False
         if name in ("os.remove", "os.chmod", "shutil.rmtree"):
             return _short(args[0]), False
         if name == "os.rename":
             return f"{args[0]} -> {args[1]}", False
         if name == "ctypes.dlopen":
+            if args[0] is None:
+                return None  # the process itself (ctypes.pythonapi)
             return _short(args[0]), False
+        if name == "import":
+            # an extension module being loaded from an installed package or
+            # from your project; the standard library's own are left out
+            filename = args[1] if len(args) > 1 else None
+            if not isinstance(filename, str) or not filename.endswith(_NATIVE_SUFFIXES):
+                return None
+            if self._is_std(filename):
+                return None
+            # in reports, name the library by its path inside site-packages
+            real = os.path.realpath(filename)
+            for lib in self._libs:
+                if real.startswith(lib):
+                    return filename, False, real[len(lib):]
+            return filename, False
         return None
 
     # -- the hook -----------------------------------------------------------
@@ -290,16 +445,22 @@ class Guard:
             d = self._describe(name, args, caller)
             if d is None:
                 return
-            detail, allowed = d
+            detail, allowed = d[0], d[1]
+            target = d[2] if len(d) > 2 else detail
             if name == "socket.getaddrinfo" and cat not in self.block:
                 return  # the connect record names the host
             blocked = cat in self.block and not allowed
             if name == "socket.connect" and allowed and cat in self.block:
                 return
+            dist, via = "", []
+            if self._index is not None:
+                owner = self._index.lookup(detail) if name == "import" else None
+                dist, via = self._attribute(caller, owner)
             ev = Event(
                 category=cat, event=name, detail=detail,
                 site=self._site(caller), stack=self._stack(caller),
-                blocked=blocked, time=time.time(), pid=os.getpid(),
+                blocked=blocked, distribution=dist, via=via, target=target,
+                time=time.time(), pid=os.getpid(),
                 thread=threading.current_thread().name,
             )
             self._emit(ev)
@@ -311,8 +472,11 @@ class Guard:
     def _emit(self, ev: Event) -> None:
         with self._lock:
             self.events.append(ev)
+            self.total += 1
             if len(self.events) > 10000:
                 del self.events[:5000]
+        if self._deps is not None:
+            self._deps.add(ev.category, ev.distribution, ev.target, ev.via)
         if self._log is not None:
             self._log.write(ev.to_json() + "\n")
         if self._sink is not None:

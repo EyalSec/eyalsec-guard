@@ -4,13 +4,13 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "eyalsec-guard"
-version = "0.1.2"
-description = "Report or block shell commands, eval/exec, pickle loads and network connections in a running Python program, with the line of code that did it. Python runtime guard built on audit hooks (PEP 578)."
+version = "0.2.0"
+description = "Report or block shell commands, eval/exec, pickle loads and network connections in a running Python program, with the line of code and the installed dependency that did it. Python runtime guard built on audit hooks (PEP 578)."
 readme = "README.md"
 license = {text = "MIT"}
 authors = [{name = "EyalSec", email = "support@eyalsec.com"}]
 requires-python = ">=3.9"
-keywords = ["security", "runtime security", "RASP", "audit hook", "PEP 578", "sys.addaudithook", "command injection", "code injection", "pickle", "deserialization", "SSRF", "egress", "supply chain", "pytest", "AI agent security", "prompt injection", "eyalsec", "es-python"]
+keywords = ["security", "runtime security", "RASP", "audit hook", "PEP 578", "sys.addaudithook", "command injection", "code injection", "pickle", "deserialization", "SSRF", "egress", "supply chain", "dependencies", "malicious package", "pytest", "AI agent security", "prompt injection", "eyalsec", "es-python"]
 classifiers = [
   "Intended Audience :: Developers",
   "Intended Audience :: Information Technology",
@@ -44,3 +44,6 @@ eyalsec_guard = "eyalsec_guard.pytest_plugin"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

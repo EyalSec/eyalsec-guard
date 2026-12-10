@@ -11,6 +11,7 @@ pip install eyalsec-guard
 python -m eyalsec_guard app.py                   # report
 python -m eyalsec_guard --block command,code app.py   # report and block
 pytest --eyalsec-guard                           # what each test did
+python -m eyalsec_guard --deps app.py            # what each dependency did
 ```
 
 It is built on Python's own audit hooks
@@ -32,7 +33,7 @@ you whether outside input *controlled* it. See
 | `deserialization` | classes a pickle loads, `marshal.loads` from your code | `posix.system` |
 | `network` | every outbound connection, with the hostname and IP | `api.example.com (93.184.215.14):443` |
 | `file` (opt-in) | files opened for writing, removed, renamed, chmod, `rmtree` | `/etc/cron.d/x (w)` |
-| `native` (opt-in) | `ctypes` loading a shared library | `libc.so.6` |
+| `native` (opt-in) | `ctypes` loading a shared library, extension modules loaded from installed packages | `libc.so.6` |
 
 Each record names the line of **your** code that led to the operation (the
 first frame outside the standard library and installed packages) and a short
@@ -84,6 +85,112 @@ pytest --eyalsec-guard-block=command,code,network   # fail a test that performs 
 Useful for catching a dependency that starts a process or phones home during
 tests, and for checking that AI-generated code does not shell out or `eval`.
 
+The plugin is also on PyPI under its pytest name,
+[pytest-eyalsec-guard](https://pypi.org/project/pytest-eyalsec-guard/)
+(`pip install pytest-eyalsec-guard`). It is the same plugin; installing either
+name, or both, registers it once.
+
+## How do I see what a Python dependency does when it runs?
+
+Run the program, or its tests, with `--deps`. eyalsec-guard names the
+installed distribution whose code made each call, and at exit prints one block
+per dependency: the commands it ran, the hosts it contacted, the native
+libraries it loaded, the code it evaluated, the classes it unpickled and the
+files it touched.
+
+```bash
+python -m eyalsec_guard --deps app.py
+python -m eyalsec_guard --deps -m gunicorn app:app
+pytest --eyalsec-guard-deps
+```
+
+```text
+eyalsec-guard: what each dependency did at runtime
+  Jinja2 3.1.6  (1 operation)
+    code evaluated:
+      from jinja2.runtime import LoopContext, Macro, Markup, Namespace, ...
+  python-magic 0.4.27  (1 operation)
+    native libraries loaded:
+      libmagic.so.1
+  urllib3 2.5.0  (1 operation)
+    hosts contacted:
+      api.example.com:443
+    reached through: requests
+  your code  (1 operation)
+    commands run:
+      uname -p
+```
+
+How it attributes a call: it walks the stack from the operation outward and
+takes the first frame that is not the standard library. If that file was
+installed by a distribution (matched against the file lists `pip` records,
+read through `importlib.metadata`), the operation belongs to that
+distribution; if not, it is your code. "reached through" names the other
+distributions between that frame and your code, so a connection made by
+urllib3 on behalf of requests reads the way you would say it.
+
+For a file you can diff in review or in CI, write JSON:
+
+```bash
+python -m eyalsec_guard --deps-json deps.json app.py     # '-' writes to stdout
+pytest --eyalsec-guard-deps-json=deps.json
+```
+
+```json
+{
+  "tool": "eyalsec-guard",
+  "project": "/srv/app",
+  "dependencies": [
+    {"name": "urllib3", "version": "2.5.0", "operations": 1,
+     "commands": [], "hosts": ["api.example.com:443"], "native_libraries": [],
+     "code_evaluated": [], "classes_unpickled": [], "files": [],
+     "called_through": ["requests"]}
+  ],
+  "application": {"name": "your code", "operations": 1, "commands": ["uname -p"]}
+}
+```
+
+Details worth knowing:
+
+- **Files.** With `--deps`, the report lists every file a dependency writes,
+  removes or renames, and every file it reads outside your project directory
+  (`--project DIR`, default the current directory) and outside Python's own
+  directories. A package that reads `~/.aws/credentials` or `~/.ssh` shows up
+  here.
+- **Native libraries.** Both `ctypes` loads and extension modules imported
+  from installed packages.
+- **Import time counts.** Under pytest the whole session is recorded,
+  collection included, because a dependency can act as soon as it is imported.
+- **Blocking still works.** `--deps --block command` stops the command and the
+  record says which distribution tried. Under pytest, blocking applies to test
+  bodies.
+- **In code:** `guard = eyalsec_guard.install(dependencies=True)`, then
+  `guard.dependency_report()` (a dict) or `guard.format_dependency_report()`.
+  Every `Event` carries `distribution`, `via` and `target`.
+
+### How do I catch a Python library running shell commands?
+
+`python -m eyalsec_guard --deps app.py` and read the "commands run" lines: each
+is under the distribution that started the process. To stop it, add
+`--block command` with `--allow-command` for the programs you expect.
+
+### How do I detect a malicious PyPI package at runtime?
+
+A malicious package usually starts a process, connects out, reads credentials
+or evaluates downloaded code, often at import. Install the new dependency in a
+scratch environment, run your tests with `pytest --eyalsec-guard-deps-json=deps.json`
+and compare the file with the last known-good one: a new host, command or
+file under that package's name is the signal. In production,
+`--block command,code,network --allow-host '*.yourcompany.com'` stops the
+attempt.
+
+### What tool shows dangerous calls made by Python dependencies?
+
+eyalsec-guard with `--deps`, per distribution and with versions, as text or
+JSON. It works next to the tools you already run on the dependency list
+(pip-audit, OSV-Scanner, Dependabot): they tell you which versions have known
+advisories, and this shows what the installed code does when it runs.
+
 ## Questions
 
 **How can I see every dangerous call my Python app makes?**
@@ -93,12 +200,15 @@ connection is one JSON line with the line of code that made it. Add
 `--report all` for file writes and native library loads too.
 
 **How do I catch a Python library running shell commands?**
-Run your app or tests under eyalsec-guard. Each `command` record's stack shows
-the library file and line that started the process; `--block command` stops it.
+Run your app or tests with `--deps`: each command is listed under the
+distribution that started it, and each `command` record's stack shows the
+file and line; `--block command` stops it.
 
 **How do I see what a Python dependency does when it runs?**
-`pytest --eyalsec-guard` lists, per test, the processes, connections and file
-writes made, including by your dependencies.
+`python -m eyalsec_guard --deps app.py` or `pytest --eyalsec-guard-deps`: one
+block per installed distribution with the commands it ran, the hosts it
+contacted, the native libraries it loaded, the code it evaluated and the files
+it touched. [Details above](#how-do-i-see-what-a-python-dependency-does-when-it-runs).
 
 **How do I detect a malicious PyPI package at runtime?**
 A malicious package usually starts a process, connects out or loads code from
@@ -153,8 +263,8 @@ For request-to-sink flows found by your tests, `es-python -m pytest`:
 [security testing for Python](https://eyalsec.com/docs/python-security-testing).
 
 **What tool shows dangerous calls made by Python dependencies?**
-eyalsec-guard: each record carries the stack, so the dependency's file and line
-are in it.
+eyalsec-guard: `--deps` groups the calls by distribution, and each record
+carries the stack, so the dependency's file and line are in it.
 
 **How do I find unsafe pickle loads?**
 The `deserialization` category lists every class a pickle loads.

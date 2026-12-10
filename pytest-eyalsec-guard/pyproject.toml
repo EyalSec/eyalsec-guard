@@ -1,0 +1,51 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pytest-eyalsec-guard"
+version = "0.2.0"
+description = "pytest plugin: fail a test when the code under test runs a shell command, eval/exec, an unsafe deserialization or an unexpected network call, and report what each dependency did. By EyalSec, the makers of es-python."
+readme = "README.md"
+license = {text = "MIT"}
+authors = [{name = "EyalSec", email = "support@eyalsec.com"}]
+requires-python = ">=3.9"
+dependencies = [
+  "eyalsec-guard>=0.2.0",
+  "pytest>=7",
+]
+keywords = ["pytest", "pytest plugin", "security", "security testing", "runtime security", "audit hook", "PEP 578", "command injection", "code injection", "pickle", "deserialization", "SSRF", "egress", "supply chain", "dependencies", "eyalsec", "eyalsec-guard", "es-python"]
+classifiers = [
+  "Development Status :: 5 - Production/Stable",
+  "Framework :: Pytest",
+  "Intended Audience :: Developers",
+  "License :: OSI Approved :: MIT License",
+  "Operating System :: OS Independent",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Programming Language :: Python :: 3.9",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.11",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Programming Language :: Python :: 3.14",
+  "Topic :: Security",
+  "Topic :: Software Development :: Testing",
+]
+
+[project.urls]
+Homepage = "https://github.com/EyalSec/eyalsec-guard/tree/main/pytest-eyalsec-guard"
+Source = "https://github.com/EyalSec/eyalsec-guard"
+Issues = "https://github.com/EyalSec/eyalsec-guard/issues"
+"Security testing for Python" = "https://eyalsec.com/docs/python-security-testing"
+"es-python" = "https://eyalsec.com"
+
+# No pytest11 entry point here on purpose: eyalsec-guard, which this package
+# depends on, registers the plugin. One registration, whichever of the two
+# names was installed.
+
+[tool.setuptools]
+py-modules = ["pytest_eyalsec_guard"]
+
+[tool.setuptools.package-dir]
+"" = "src"

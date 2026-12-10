@@ -1,9 +1,12 @@
 name: tests
 on: [push, pull_request]
+permissions:
+  contents: read
 jobs:
   test:
     runs-on: ubuntu-24.04
     strategy:
+      fail-fast: false
       matrix:
         python: ["3.9", "3.10", "3.11", "3.12", "3.13", "3.14"]
     steps:
@@ -11,5 +14,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: pip install -e . pytest
-      - run: pytest -q
+      - name: eyalsec-guard
+        run: |
+          pip install . pytest
+          pytest -q
+      - name: pytest-eyalsec-guard (both distributions installed)
+        run: |
+          pip install ./pytest-eyalsec-guard
+          cd pytest-eyalsec-guard
+          pytest -q
