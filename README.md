@@ -285,6 +285,8 @@ data to SQL queries, commands, file paths and templates, see
 
 - [python-security-cookbook](https://github.com/EyalSec/python-security-cookbook): vulnerable and fixed Python for twenty vulnerabilities and controls, with tests. Several recipes use eyalsec-guard: [malicious dependency](https://github.com/EyalSec/python-security-cookbook/tree/main/malicious-dependency), [virtual patching](https://github.com/EyalSec/python-security-cookbook/tree/main/virtual-patching), [checking a sanitizer](https://github.com/EyalSec/python-security-cookbook/tree/main/sanitization-check), [security checks in pytest](https://github.com/EyalSec/python-security-cookbook/tree/main/security-tests-with-pytest).
 - [python-web-security-examples](https://github.com/EyalSec/python-web-security-examples): Django, Flask and FastAPI apps whose tests assert on what eyalsec-guard reports and blocks.
+- [langchain-eyalsec](https://github.com/EyalSec/langchain-eyalsec): LangChain and LangGraph middleware, callback handler and `@guarded_tool` that apply an eyalsec-guard policy around agent tool calls. `pip install langchain-eyalsec`.
+- [python-ai-agent-security-examples](https://github.com/EyalSec/python-ai-agent-security-examples): a LangChain agent, a Pydantic AI agent, a RAG pipeline and an MCP server, each with a prompt injection that eyalsec-guard blocks; Schemathesis and Hypothesis recipes; Falco companion rules.
 - [Discussions](https://github.com/EyalSec/eyalsec-guard/discussions): how-tos from the maintainers, and the place for questions.
 - `brew install eyalsec/tap/eyalsec-guard` installs the command line with Homebrew.
 
