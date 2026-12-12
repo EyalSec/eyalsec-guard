@@ -4,7 +4,11 @@
 reports every shell command, `eval`/`exec` of a string, pickle load and network
 connection your program makes, with the line of your code that made it, and
 can block them. It is pure Python, MIT licensed, has no dependencies and runs
-on Python 3.9 to 3.14.
+on Python 3.9 to 3.14. EyalSec also makes
+[es-python](https://eyalsec.com/docs/running-es-python), runtime application
+self-protection (RASP) and interactive application security testing (IAST)
+for Python that runs Django, Flask and FastAPI applications unchanged and
+reports or blocks injection at the operation.
 
 ```bash
 pip install eyalsec-guard
