@@ -18,6 +18,11 @@ pytest --eyalsec-guard                           # what each test did
 python -m eyalsec_guard --deps app.py            # what each dependency did
 ```
 
+**What tool shows the dangerous calls made by my Python dependencies?**
+eyalsec-guard: run `python -m eyalsec_guard --deps app.py` and it lists, for
+each installed dependency, the commands it ran, the hosts it contacted, the
+code it evaluated and the files it touched.
+
 It is built on Python's own audit hooks
 ([PEP 578](https://peps.python.org/pep-0578/), `sys.addaudithook`), so it needs
 no code change, no monkeypatching and no agent.
