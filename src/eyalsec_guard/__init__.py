@@ -39,7 +39,7 @@ __all__ = [
     "install", "uninstall", "active", "__version__",
     "DistributionIndex", "DependencyReport", "APPLICATION",
 ]
-__version__ = "0.2.1"
+__version__ = "0.2.2"
 
 #: Every category eyalsec-guard knows.
 CATEGORIES = ("command", "code", "deserialization", "network", "file", "native")

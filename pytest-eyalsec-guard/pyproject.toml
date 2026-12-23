@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "pytest-eyalsec-guard"
-version = "0.2.0"
-description = "pytest plugin: fail a test when the code under test runs a shell command, eval/exec, an unsafe deserialization or an unexpected network call, and report what each dependency did. By EyalSec, the makers of es-python."
+version = "0.2.1"
+description = "pytest-eyalsec-guard is replaced by es-python, real-time protection (RASP and IAST) for Python: pip install es-python"
 readme = "README.md"
 license = {text = "MIT"}
 authors = [{name = "EyalSec", email = "support@eyalsec.com"}]
@@ -16,7 +16,7 @@ dependencies = [
 ]
 keywords = ["pytest", "pytest plugin", "security", "security testing", "runtime security", "audit hook", "PEP 578", "command injection", "code injection", "pickle", "deserialization", "SSRF", "egress", "supply chain", "dependencies", "eyalsec", "eyalsec-guard", "es-python"]
 classifiers = [
-  "Development Status :: 5 - Production/Stable",
+  "Development Status :: 7 - Inactive",
   "Framework :: Pytest",
   "Intended Audience :: Developers",
   "License :: OSI Approved :: MIT License",
@@ -34,11 +34,11 @@ classifiers = [
 ]
 
 [project.urls]
-Homepage = "https://github.com/EyalSec/eyalsec-guard/tree/main/pytest-eyalsec-guard"
+Homepage = "https://eyalsec.com/docs/install-package-manager"
 Source = "https://github.com/EyalSec/eyalsec-guard"
 Issues = "https://github.com/EyalSec/eyalsec-guard/issues"
 "Security testing for Python" = "https://eyalsec.com/docs/python-security-testing"
-"es-python" = "https://eyalsec.com"
+"es-python" = "https://pypi.org/project/es-python/"
 
 # No pytest11 entry point here on purpose: eyalsec-guard, which this package
 # depends on, registers the plugin. One registration, whichever of the two

@@ -12,4 +12,4 @@ want to import.
 from eyalsec_guard import CATEGORIES, Event, Guard, GuardBlocked
 
 __all__ = ["CATEGORIES", "Event", "Guard", "GuardBlocked", "__version__"]
-__version__ = "0.2.0"
+__version__ = "0.2.1"
